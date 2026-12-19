@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cyber Lab V3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#e5edf8;font-family:Arial}
+header{padding:23px;background:#101a2b;border-bottom:1px solid #293c57}
+.logo{font-size:23px;font-weight:bold;color:#38bdf8}
+small{color:#8295ae}
+main{max-width:600px;margin:auto;padding:18px}
+.card{background:#111d30;border:1px solid #293c57;border-radius:15px;padding:19px;margin-bottom:16px}
+input{width:100%;padding:15px;background:#091323;border:1px solid #344b68;border-radius:9px;color:white;font-size:15px}
+button{width:100%;padding:14px;margin-top:12px;background:#087eaa;color:white;border:0;border-radius:9px;font-weight:bold}
+button:disabled{opacity:.5}
+.output{display:none;margin-top:17px}
+.item{padding:12px;background:#0a1729;border-radius:8px;margin-top:8px;overflow-wrap:anywhere}
+.value{color:#38bdf8;font-weight:bold}
+footer{text-align:center;color:#62748d;padding:20px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">◈ CYBER LAB V3</div>
+ <small>DOMAIN ORIGIN INTELLIGENCE</small>
+</header>
+
+<main>
+ <div class="card">
+  <h3>🌐 Domain Location Analyzer</h3>
+  <p><small>Domenin server infrastrukturu haqqında məlumat əldə et.</small></p>
+  <input id="url" placeholder="https://example.com">
+  <button id="scan" onclick="analyze()">ANALYZE ORIGIN</button>
+  <div id="output" class="output"></div>
+ </div>
+
+ <div class="card">
+  <h3>◈ Analysis Modules</h3>
+  <p>✓ Domain extraction</p>
+  <p>✓ DNS A record lookup</p>
+  <p>✓ Server IP information</p>
+  <p>✓ Approximate country and region</p>
+  <p>✓ Hosting / ISP information</p>
+ </div>
+ <p><small>Educational tool. Server location is not the sender's location.</small></p>
+</main>
+
+<footer>CYBER LAB V3 • DEFENSIVE RESEARCH</footer>
+
+<script>
+async function analyze(){
+ const input=document.getElementById("url").value.trim();
+ const output=document.getElementById("output");
+ const btn=document.getElementById("scan");
+
+ let domain;
+
+ try{
+  const u=new URL(input.includes("://")?input:"https://"+input);
+  if(!["http:","https:"].includes(u.protocol))throw 0;
+  domain=u.hostname;
+
+  if(!domain.includes(".") || domain.includes("@"))throw 0;
+ }catch{
+  alert("Düzgün domen daxil et!");
+  return;
+ }
+
+ output.style.display="block";
+ output.innerHTML="<p>DNS məlumatları araşdırılır...</p>";
+ btn.disabled=true;
+
+ try{
+  const dns=await fetch(
+   "https://dns.google/resolve?name="+
+   encodeURIComponent(domain)+"&type=A"
+  );
+
+  if(!dns.ok)throw Error("DNS xidməti cavab vermədi.");
+
+  const data=await dns.json();
+  const ips=(data.Answer||[])
+   .filter(x=>x.type===1)
+   .map(x=>x.data);
+
+  if(!ips.length)throw Error("IPv4 DNS məlumatı tapılmadı.");
+
+  const ip=ips[0];
+
+  const response=await fetch(
+   "https://ipwho.is/"+encodeURIComponent(ip)
+  );
+
+  if(!response.ok)throw Error("IP məlumatı alınmadı.");
+
+  const info=await response.json();
+
+  if(!info.success)throw Error("IP analizi mümkün olmadı.");
+
+  function row(label,value){
+   return `<div class="item">
+   <small>${label}</small><br>
+   <span class="value">${escapeHTML(String(value||"Unknown"))}</span>
+   </div>`;
+  }
+
+  output.innerHTML=`
+   <h3>✓ Analysis Complete</h3>
+   ${row("DOMAIN",domain)}
+   ${row("SERVER IP",ip)}
+   ${row("COUNTRY",info.country)}
+   ${row("REGION",info.region)}
+   ${row("CITY (APPROXIMATE)",info.city)}
+   ${row("ISP",info.connection?.isp)}
+   ${row("ORGANIZATION",info.connection?.org)}
+   ${row("ASN",info.connection?.asn)}
+   <div class="item">
+   <small>IMPORTANT</small><br>
+   Server location is approximate. It does not identify
+   the person who sent the link.
+   </div>
+  `;
+
+ }catch(e){
+  output.innerHTML=
+   "<div class='item'>Analysis error: "+
+   escapeHTML(e.message)+"</div>";
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+function escapeHTML(s){
+ return s.replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+</script>
+</body>
+</html>
